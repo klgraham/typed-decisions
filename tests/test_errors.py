@@ -17,7 +17,6 @@ from typed_decisions.backends.clef import Clef
 from typed_decisions.backends.systemone_http import SystemOneHTTP
 from typed_decisions.backends.tev1_together import Tev1Together
 from typed_decisions.catalog import BY_ID
-from typed_decisions.compare import run
 from typed_decisions.errors import BackendFailed, BackendUnavailable, InvalidRequest
 
 CHOICE = {"state": "s", "questions": {"q": {"type": "choice", "criteria": {"a": None, "b": None}}}}
@@ -42,13 +41,6 @@ def test_server_always_answers_with_the_error_body():
     assert reply.json()["error"]["code"] == "backend_failed"
     reply = http.post("/v1/systemone", content=b"\xff\xfe{", headers={"content-type": "application/json"})
     assert reply.status_code == 422 and reply.json()["error"]["code"] == "invalid_request"
-
-
-def test_compare_keeps_other_targets_when_one_raises():
-    result = run({**CHOICE, "model": "m"}, ["uniform-baseline", "boom"], Router(backends={"boom": Boom()}))
-    assert [r["ok"] for r in result["results"]] == [True, False]
-    assert result["results"][1]["error"]["code"] == "backend_failed"
-    assert result["questions"]["q"]["values"] == {"uniform-baseline": "a"}
 
 
 def test_cli_bug_is_json_and_exit_1(capsys, monkeypatch):

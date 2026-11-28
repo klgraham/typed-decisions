@@ -118,27 +118,6 @@ def test_upstream_that_does_not_know_the_model_is_a_backend_failure(capsys, body
     assert "HTTP 404" in out["error"]["message"]
 
 
-def test_compare_partial_failure_exits_5(capsys, body_file):
-    code, out = run(capsys, "compare", str(body_file), "-t", "uniform-baseline", "-t", "jev-latest")
-    assert code == 5
-    assert [r["ok"] for r in out["results"]] == [True, False]
-    assert out["questions"]["frustration"] == {"type": "score", "values": {"uniform-baseline": 1.0}, "spread": 0.0}
-
-
-def test_compare_all_ok_exits_0(capsys, body_file, running_router):
-    code, out = run(
-        capsys, "compare", str(body_file), "-t", "uniform-baseline", "-t", f"url:{running_router}#uniform-baseline"
-    )
-    assert code == 0
-    assert out["questions"]["department"]["agree"] is True
-
-
-def test_compare_bad_llm_target_is_reported(capsys, body_file):
-    code, out = run(capsys, "compare", str(body_file), "-t", "llm:openai")
-    assert code == 5
-    assert out["results"][0]["error"]["code"] == "invalid_request"
-
-
 def test_download_model_without_weights_exits_2(capsys):
     code, out = run(capsys, "download", "uniform-baseline")
     assert code == 2
@@ -158,10 +137,11 @@ def test_download_fetches_the_pinned_revision(capsys, monkeypatch):
     assert out["hf_revision"] == BY_ID["kev-4b"].hf_revision and out["path"] == "/snap"
 
 
-def test_bad_arguments_exit_2(capsys):
+def test_compare_subcommand_has_been_removed(capsys):
     with pytest.raises(SystemExit) as raised:
         main(["compare", "x.json"])
     assert raised.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_an_explicit_upstream_wins_over_its_env_vars(monkeypatch):

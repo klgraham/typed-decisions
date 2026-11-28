@@ -2,7 +2,7 @@
 
 ## Problem
 
-One System One contract (`POST /v1/systemone`, `GET /v1/models`, optional `Authorization: Bearer`) in front of seven decision models plus hosted Jev, so the same question set can be run against Jev, a local model, and an LLM via `system-one-adapter`. Constraints found while grounding (sources: the decision-models Project notes, then checked against the live repos and Hugging Face cards on 2026-10-04):
+One System One contract (`POST /v1/systemone`, `GET /v1/models`, optional `Authorization: Bearer`) in front of seven decision models plus hosted Jev, so callers can use the same request format for hosted Jev and served decision models. Constraints found while grounding (sources: the decision-models Project notes, then checked against the live repos and Hugging Face cards on 2026-10-04):
 
 - Four upstreams already speak System One over HTTP: Perplexity's bundled `autojev.server` (in the HF repo under `source/`), OpenJev's `helper/shim.py` over vLLM, `python -m kev.serve` from jaredpalmer/kev, and Ollama 0.35+ for Tev1 (`model: "tev1"`). PostHog/jeeves is another for its own model.
 - Three do not. Clef and Clef-Flash ship `joint_schema_model.systemone(model, processor, body)`, an in-process function with no HTTP. cua-s1-4b-0.2 exposes `cua_s1.four_b.FourBModel.forward(options, ...)`, a letter-logit chooser over computer-use options. Tev1 on Together is a chat endpoint that returns one option letter (`examples/decide.py`).
@@ -17,7 +17,6 @@ td models                            # JSON: every model, its extra, hardware, r
 td serve --port 8080                 # the router; routes by body.model
 td serve --model kev-4b --launch     # start kev.serve too, then route to it
 td ask --model jev-latest questions.json
-td compare questions.json -t jev-latest -t kev-4b -t llm:openai:gpt-5-mini
 ```
 
 ```python
@@ -36,7 +35,7 @@ Red-flag screen:
 
 - Information leakage: each adapter re-encodes its upstream's load and inference internals (kev's `Checkpoint`, autojev's batching, OpenJev's logprob readout), so upstream changes ripple here. Kev, Perplexity, and OpenJev already solved this in their own servers.
 - Pass-through layers: for the four System One upstreams the adapter is HTTP-in, Python-call, HTTP-out around logic the upstream already wraps in HTTP.
-- Not installable: Kev's torch `<2.9` and Perplexity's `==2.14.0` cannot share an environment, so the "one process" premise fails for the main use case of comparing two local models.
+- Not installable: Kev's torch `<2.9` and Perplexity's `==2.14.0` cannot share an environment, so the "one process" premise fails for the main use case of serving multiple local models.
 - Deep at the top, shallow underneath: the router looks simple, but each adapter is a thin, wide copy of upstream code.
 
 ### B. Thin router: proxy System One upstreams, adapt only the rest
@@ -47,7 +46,7 @@ The router owns the contract (request parsing, auth, `/v1/models`, error shape) 
 - `clef`: load `joint_schema_model.py` from the HF snapshot and call its own `JevClient`.
 - `cua`: map each question to `FourBModel` options; one forward pass per question.
 - `tev1-together`: map each question to Tev1's lettered options and read the letter logprobs.
-- `uniform`: a no-weights baseline with uniform probabilities, used for contract checks and as a chance row in comparisons.
+- `uniform`: a no-weights baseline with uniform probabilities, used for contract checks.
 
 `serve --launch` starts an upstream's documented command (in its own env if you like) and waits for `/v1/models` before routing.
 
@@ -81,8 +80,7 @@ Main cost: running a local model through the router means running the upstream s
 - `backends/_limits.py`: one total deadline per upstream call (retries and body read included; 60 s hosted Jev, 300 s local upstreams) and a 10 MiB cap on decoded body bytes, via httpx2 event hooks.
 - `_server.py` (private): FastAPI app over a `Router`, optional Bearer via `TYPED_DECISIONS_API_KEY`.
 - `launch.py`: start upstream commands, wait for readiness, stop them on exit.
-- `compare.py`: run one body through several backends (catalog ids, `llm:<provider>:<model>` via `system-one-adapter`, or `url:<base>`), and report per-question agreement.
-- `cli.py`: `models`, `serve`, `ask`, `compare`, `download`. JSON on stdout, documented exit codes.
+- `cli.py`: `models`, `serve`, `ask`, `download`. JSON on stdout, documented exit codes.
 
 What it does not do: ship weights, reimplement any upstream server, or proxy Workers AI for Clef (noted as an alternative in the README).
 

@@ -5,7 +5,7 @@ description: Drive typed-decisions through the td CLI, System One HTTP API, and 
 
 # Verify typed-decisions
 
-`td serve` answers System One requests (`POST /v1/systemone`, `GET /v1/models`, `GET /health`) by model id, and the `td` CLI (`models`, `serve`, `ask`, `compare`, `download`) prints JSON on stdout with a meaningful exit code (0 ok, 1 bug, 2 bad input, 3 backend unavailable, 4 backend failed, 5 some compare targets failed, 129/130/143 serve stopped by a signal). The user entry points are the CLI, HTTP API, and public Python clients; there is no UI.
+`td serve` answers System One requests (`POST /v1/systemone`, `GET /v1/models`, `GET /health`) by model id, and the `td` CLI (`models`, `serve`, `ask`, `download`) prints JSON on stdout with a meaningful exit code (0 ok, 1 bug, 2 bad input, 3 backend unavailable, 4 backend failed, 129/130/143 serve stopped by a signal). The user entry points are the CLI, HTTP API, and public Python clients; there is no UI.
 
 Everything here runs on a CPU-only machine with no keys. Nothing needs weights: `uniform-baseline` answers in process, and a second `td serve` acts as a real System One upstream for the proxy path (`--upstream NAME=URL#MODEL`), with the helper's recording tap in between when you need to see what was forwarded. Hosted Jev without `TYPESAFE_API_KEY` is a useful negative (exit 3 / `backend_unavailable`, nothing sent). Never put a real key in a verification run: every process the helper starts gets a minimal environment (`PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LANGUAGE`, `LC_*`, `TZ`, `TERM`, `TMPDIR` from your shell) plus whatever a step passes with `--env` (dummy values only). No key, token, proxy variable, or `SYSTEMONE_*` override from your shell reaches them.
 
@@ -67,7 +67,6 @@ $S post A serve/proxied --model up --expect-status 200 --check "out['model']=='u
 $S post A hop/non-ascii --model up --via-bytes 636166e9 --expect-status 422 --check "out['error']['code']=='invalid_request'"
 $S requests T hop/non-ascii-upstream --check "len(out)==1"     # still only the earlier request: nothing was forwarded
 $S cli loop/self-cli --expect-exit 2 -- serve --port {port} --upstream "me=http://127.0.0.1:{port}#me"
-$S cli compare/mixed --expect-exit 5 -- compare examples/support-ticket.json -t uniform-baseline -t "url:{url:B}#uniform-baseline" -t jev-latest
 ```
 
 Stable handles: route paths (`/v1/systemone`, `/v1/models`, `/health`), the header name `x-typed-decisions-via`, `error.code` values (`invalid_request`, `unknown_model`, `backend_unavailable`, `backend_failed`, `loop_detected`, `unauthorized`), exit codes, and model ids from `td models`. Assert on those, not on message wording, except where a feature file says a message must name something (an env var, a header).

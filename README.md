@@ -35,17 +35,13 @@ Each upstream call the server makes has a total deadline that includes retries a
 
 ## Jev
 
-Hosted Jev is a comparison target. This repo does not serve Jev weights. The models `jev-latest`, `jev-preview`, and `jev-1.13.0` go through `typesafe-sdk` to `https://api.typesafe.ai`.
+This repo accesses hosted Jev without serving its weights. The models `jev-latest`, `jev-preview`, and `jev-1.13.0` go through `typesafe-sdk` to `https://api.typesafe.ai`.
 
 The API key comes only from the `TYPESAFE_API_KEY` environment variable. It is never read from a file, a flag, or a request. If it is unset, a Jev request fails with `backend_unavailable` (HTTP 503 from the server, exit code 3 from the CLI) and nothing is sent. The Jev backend ignores `TYPESAFE_BASE_URL`, so pointing that variable at this router cannot make Jev requests loop back.
 
-## Comparison with LLMs
-
-An LLM can approximate the same decisions by generating tokens. `td compare` runs one question set against hosted Jev, any served decision model, and an LLM through [`system-one-adapter` 0.2.1](https://github.com/typesafe-ai/system-one-adapter-python), then lines the answers up per question.
-
 ## The library: `JevClient` and `DecisionsClient`
 
-The public API of `typed_decisions` is two clients plus the shared question and answer types: `JevClient` (System One HTTP: hosted Jev or a `td serve` server) and `DecisionsClient` (the [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions), `POST /v1/decisions`, public beta, model `gpt-6-luna`). Both take the SDK's `Noul`, `Choice`, `Score` and return typed answers keyed by question name. Importing the package pulls in neither the server (FastAPI, uvicorn) nor any model extra, and `JevClient` needs no extra. `DecisionsClient` uses the official OpenAI SDK through the optional extra `typed-decisions[openai-decisions]` (`openai>=3.26.0`), which cannot be combined with the `openjev`, `openjev-mlx` or `llm-openai` extras because they pin older `openai` releases. Everything else (the server, routing by model name, backends, the CLI) is internal and may change in any release.
+The public API of `typed_decisions` is two clients plus the shared question and answer types: `JevClient` (System One HTTP: hosted Jev or a `td serve` server) and `DecisionsClient` (the [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions), `POST /v1/decisions`, public beta, model `gpt-6-luna`). Both take the SDK's `Noul`, `Choice`, `Score` and return typed answers keyed by question name. Importing the package pulls in neither the server (FastAPI, uvicorn) nor any model extra, and `JevClient` needs no extra. `DecisionsClient` uses the official OpenAI SDK through the optional extra `typed-decisions[openai-decisions]` (`openai>=3.26.0`), which cannot be combined with the `openjev` or `openjev-mlx` extras because they pin older `openai` releases. Everything else (the server, routing by model name, backends, the CLI) is internal and may change in any release.
 
 ```python
 from typed_decisions import Choice, DecisionsClient, JevClient, Noul, Refusal
@@ -103,7 +99,6 @@ Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync                          # router, CLI, hosted Jev, uniform baseline, Ollama/Tev1 proxy
-uv sync --extra llm-openai       # + LLM comparison (also llm-anthropic, llm-gemini)
 uv sync --extra kev              # + one local model: pplx | openjev | openjev-mlx | kev | clef | cua
 ```
 
@@ -120,8 +115,6 @@ td serve --model kev-4b --launch                    # start kev.serve on :8008, 
 td ask examples/support-ticket.json                 # route in this process, no server needed
 td ask --model kev-4b < request.json                # body from stdin, model overridden
 td ask request.json --url http://127.0.0.1:8080     # send to a running server
-td compare examples/support-ticket.json \
-    -t jev-latest -t kev-4b -t llm:openai:gpt-5-mini -t uniform-baseline
 td download clef-flash                              # Hugging Face snapshot; prints the path
 ```
 
@@ -131,24 +124,11 @@ A local upstream's answer comes back under the router id (`"model": "kev-4b"`) w
 
 `serve` refuses a non-loopback `--host` (loopback is `localhost`, `127.0.0.0/8`, or `::1`; `0.0.0.0` and `::` listen on every interface, so they count as non-loopback; `::` is IPv6-only and does not answer on `127.0.0.1`) unless `TYPED_DECISIONS_API_KEY` is set or `--allow-unauthenticated` is passed, because an open router spends this machine's `TYPESAFE_API_KEY` and `TOGETHER_API_KEY` for whoever can reach it.
 
-`compare` targets are a catalog id, `llm:<provider>:<model>` (system-one-adapter; provider is `openai`, `anthropic`, or `gemini`, with that provider's own key env), or `url:<base_url>[#model]`. `--upstream NAME=URL[#MODEL]` adds any other System One server, such as [PostHog/jeeves](https://github.com/PostHog/jeeves) or Ollama's `nimble`. NAME cannot be a catalog id (set that model's `SYSTEMONE_<ID>_URL` instead). Precedence is the command line, then the environment, then the defaults: an `--upstream` URL and `#MODEL` win over `SYSTEMONE_<NAME>_URL` / `_MODEL`, and an `--upstream` without `#MODEL` takes `SYSTEMONE_<NAME>_MODEL` if set.
+The package does not fall back to another model. Callers choose whether and how to handle backend failures.
+
+`--upstream NAME=URL[#MODEL]` adds any other System One server, such as [PostHog/jeeves](https://github.com/PostHog/jeeves) or Ollama's `nimble`. NAME cannot be a catalog id (set that model's `SYSTEMONE_<ID>_URL` instead). Precedence is the command line, then the environment, then the defaults: an `--upstream` URL and `#MODEL` win over `SYSTEMONE_<NAME>_URL` / `_MODEL`, and an `--upstream` without `#MODEL` takes `SYSTEMONE_<NAME>_MODEL` if set.
 
 `serve` refuses (exit 2) to start when any served model's resolved upstream URL is the router itself, whether it came from `--upstream`, `SYSTEMONE_<ID>_URL`, or the catalog default. A loop that address check cannot see (a host name alias, or two routers pointing at each other) is stopped by a hop header: each router adds its own id to `x-typed-decisions-via` when it forwards to a local upstream and answers HTTP 508 `loop_detected` to a request that already carries its id (or 8 hops), which the forwarding router reports as `backend_failed`. The header carries only router ids (ASCII letters, digits, `_` and `-`, at most 64 characters each); a request whose header has anything else is refused as `invalid_request` (422) before it is forwarded. On SIGTERM, SIGHUP, or Ctrl-C, `serve` waits at most 5 seconds for requests in flight and, after stopping any launched upstreams, at most 2 more for requests stuck on an upstream, then exits.
-
-Example `compare` output (trimmed):
-
-```json
-{
-  "results": [
-    {"target": "jev-latest", "ok": true, "latency_ms": 200.6, "response": {"model": "jev-1.13.0", "answers": {"...": "..."}}},
-    {"target": "kev-4b", "ok": false, "latency_ms": 1.8, "error": {"code": "backend_unavailable", "message": "kev-4b: cannot reach http://127.0.0.1:8008 ..."}}
-  ],
-  "questions": {
-    "is_urgent": {"type": "noul", "values": {"jev-latest": 0.95, "uniform-baseline": 0.5}, "spread": 0.45},
-    "department": {"type": "choice", "values": {"jev-latest": "billing", "uniform-baseline": "billing"}, "agree": true}
-  }
-}
-```
 
 ### Exit codes
 
@@ -159,7 +139,6 @@ Example `compare` output (trimmed):
 | 2 | invalid input: arguments, JSON, question shape, unknown model, the router's port in use on any address `--host` resolves to (`serve` binds and listens on them all before anything else and serves on those sockets), unauthenticated non-loopback `--host` | 422 / 404 |
 | 3 | backend unavailable: missing extra, hardware, an API key unset or rejected (401/403), or a stopped upstream | 503 |
 | 4 | backend failed: upstream or model error, or an answer outside the contract | 502 |
-| 5 | `compare` only: at least one target failed (details in the JSON) | n/a |
 | 129 / 130 / 143 | `serve` stopped by SIGHUP / SIGINT / SIGTERM, after stopping launched upstreams (a second signal does not change the code) | n/a |
 
 Errors print `{"error": {"code": ..., "message": ...}}`; the server returns the same body for every failure. Messages, and the stderr traceback of an unexpected error, are scrubbed of the values of the key variables below and of any `Bearer` token, in case an upstream echoes one.

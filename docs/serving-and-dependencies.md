@@ -1,6 +1,6 @@
 # Serving stacks and dependencies
 
-Reviewed 2026-10-05 from each model card, the configs and repos those cards point at, [the System One API](https://docs.typesafe.ai/api.md), [typesafe-sdk-python v0.7.2](https://github.com/typesafe-ai/typesafe-sdk-python/releases/tag/v0.7.2), and [system-one-adapter-python v0.2.1](https://github.com/typesafe-ai/system-one-adapter-python/releases/tag/v0.2.1).
+Reviewed 2026-10-05 from each model card, the configs and repos those cards point at, [the System One API](https://docs.typesafe.ai/api.md), and [typesafe-sdk-python v0.7.2](https://github.com/typesafe-ai/typesafe-sdk-python/releases/tag/v0.7.2).
 
 This repo does not ship weights. Versions below are the ones those sources print. A range is unpinned. A lock resolution is what `uv sync` would install from that lockfile, not a requirement pin. Anything a card or repo does not say is marked not stated.
 
@@ -9,15 +9,12 @@ This repo does not ship weights. Versions below are the ones those sources print
 | Package | Version | Repo | Role |
 | --- | --- | --- | --- |
 | `typesafe-sdk` | 0.7.2 | https://github.com/typesafe-ai/typesafe-sdk-python | Client for `POST /v1/systemone` and `GET /v1/models`. Python `>=3.10`. Extra `http2`. Runtime: `httpx2>=2.0.0`, `pydantic>=2.12.0`, `pydantic-core>=2.41.1`, `tenacity>=9.0.0`, `typing-extensions>=4.13.0`. |
-| `system-one-adapter` | 0.2.1 | https://github.com/typesafe-ai/system-one-adapter-python | Same `system_one` call against an LLM. Depends on `typesafe-sdk>=0.7.0`. Python `>=3.10`. Extras: `openai` (`openai>=2.53.0`), `anthropic` (`anthropic>=0.121.0`), `gemini` (`google-genai>=2.24.0`). No CLI. |
 
 The HTTP contract a local server has to match is `POST /v1/systemone` (no trailing slash) and `GET /v1/models`, with `Authorization: Bearer`. The body is `state`, `model`, and a map of `noul`, `choice`, and `score` questions. The response is `model`, `answers`, and `usage.input_tokens` / `usage.output_tokens`. Set `TYPESAFE_BASE_URL` (or `TypeSafeClient(base_url=...)`) to the local server.
 
-A comparison script calls `SystemOneAdapterClient.system_one` (`provider` `openai`, `anthropic`, or `gemini`, or a custom provider `base_url`). The adapter asks the LLM for JSON and maps it onto the same answer types. It does not read label logprobs.
-
 ## Hosted Jev
 
-Jev is a comparison target, not a checkpoint this repo serves. With `TYPESAFE_API_KEY` set, `typesafe-sdk` 0.7.2 posts to `https://api.typesafe.ai/v1/systemone`. The default model name is `jev-latest`. The docs also accept `jev-preview` and `jev-1.13.0`; both aliases point at `jev-1.13.0`. No package beyond `typesafe-sdk`. No local GPU path.
+Jev is a hosted decision model, not a checkpoint this repo serves. With `TYPESAFE_API_KEY` set, `typesafe-sdk` 0.7.2 posts to `https://api.typesafe.ai/v1/systemone`. The default model name is `jev-latest`. The docs also accept `jev-preview` and `jev-1.13.0`; both aliases point at `jev-1.13.0`. No package beyond `typesafe-sdk`. No local GPU path.
 
 ## How each model is served
 

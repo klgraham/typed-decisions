@@ -7,9 +7,6 @@
     "SHIM_TOKEN",
     "TYPED_DECISIONS_API_KEY",
     "OPENAI_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "GEMINI_API_KEY",
-    "GOOGLE_API_KEY",
     "HF_TOKEN"
   ],
   "models": [
@@ -293,7 +290,7 @@
       "license": "MIT (this repo)",
       "stack": "built in",
       "hardware": "none",
-      "notes": "Uniform probabilities. For contract checks without weights, and as a chance row in comparisons."
+      "notes": "Uniform probabilities. For contract checks without weights."
     }
   ]
 }

@@ -1,11 +1,11 @@
 ---
 name: typed-decisions
-description: Use and verify typed-decisions (console command `td`), the System One router for decision models (Jev, Kev, OpenJev, Perplexity, Tev1, Clef, CUA). Use when asked to serve one of these models, send a System One request, compare decision models with Jev or an LLM, or check that this repo still works.
+description: Use and verify typed-decisions (console command `td`), the System One router for decision models (Jev, Kev, OpenJev, Perplexity, Tev1, Clef, CUA). Use when asked to serve one of these models, send a System One request, or check that this repo still works.
 ---
 
 # typed-decisions
 
-Every command prints JSON on stdout and exits with a meaningful code: 0 ok, 1 bug, 2 bad input, 3 backend unavailable (extra, hardware, key unset or rejected, or upstream missing), 4 backend failed (including an answer outside the contract), 5 some `compare` targets failed, 129/130/143 `serve` stopped by a signal after stopping its upstreams. Read `error.code` and `error.message` before retrying; exit 3 is fixed by setup, not by retrying.
+Every command prints JSON on stdout and exits with a meaningful code: 0 ok, 1 bug, 2 bad input, 3 backend unavailable (extra, hardware, key unset or rejected, or upstream missing), 4 backend failed (including an answer outside the contract), 129/130/143 `serve` stopped by a signal after stopping its upstreams. Read `error.code` and `error.message` before retrying; exit 3 is fixed by setup, not by retrying.
 
 ## Verify the repo (no GPU, no keys)
 
@@ -27,9 +27,3 @@ Report each step's exit code and the pytest pass/skip counts.
 4. `td ask <request.json> --model <id>`.
 
 Hosted Jev needs `TYPESAFE_API_KEY` in the environment. Never write the key to a file or print it.
-
-## Compare
-
-`td compare <request.json> -t jev-latest -t <local id> -t llm:<openai|anthropic|gemini>:<model> -t uniform-baseline`
-
-Read `questions.<id>.agree` (choice) and `questions.<id>.spread` (noul, score). Include `uniform-baseline` as a chance row. Note that its choice is the first option on a tie, so `agree` can be true by accident. Exit 5 means at least one target failed; the others are still valid.

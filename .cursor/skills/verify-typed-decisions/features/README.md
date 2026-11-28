@@ -36,6 +36,5 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Model catalog](./models.md): `td models`, what is installed, where each upstream is, and which env var moves it.
 - [Serve and route](./serve-and-route.md): `td serve` with `POST /v1/systemone`, `GET /v1/models`, `GET /health`, the proxy path through `--upstream`, auth, and contract errors.
 - [Ask](./ask.md): `td ask` in process, from stdin, and against a running server, with its exit codes.
-- [Compare](./compare.md): `td compare` across catalog, URL, and failing targets, with per-question agreement.
 - [Loop guards](./loop-guards.md): the self-loop refusal at startup, the `x-typed-decisions-via` hop guard, and hop-header validation (non-ASCII, oversized, malformed entries).
 - [Python clients](./clients.md): public Jev and Decisions clients, typed answers and refusal, credential isolation, and total-deadline and decoded-body limits over real loopback HTTP.
