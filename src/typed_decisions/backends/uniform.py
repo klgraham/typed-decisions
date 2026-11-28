@@ -1,4 +1,4 @@
-"""Uniform probabilities over every option. No weights; a contract check and a chance row for comparisons."""
+"""Uniform probabilities over every option. A contract check that needs no weights."""
 
 from typing import Any
 

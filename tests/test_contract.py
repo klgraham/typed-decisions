@@ -1,4 +1,4 @@
-"""Every backend's answer is held to the System One contract before it leaves the router (or a compare row)."""
+"""Every backend's answer is held to the System One contract before it leaves the router."""
 
 from typing import Any
 
@@ -9,7 +9,6 @@ from typed_decisions._router import Router, checked
 from typed_decisions.answers import parse
 from typed_decisions.backends.systemone_http import SystemOneHTTP
 from typed_decisions.catalog import BY_ID
-from typed_decisions.compare import run
 from typed_decisions.errors import BackendFailed
 
 GOOD = {
@@ -134,13 +133,6 @@ def test_proxied_upstream_answers_are_checked_too(body):
     backend = SystemOneHTTP.for_spec(BY_ID["kev-4b"], transport=httpx2.MockTransport(handler))
     with pytest.raises(BackendFailed, match="not one of"):
         checked(backend, parse({**body, "model": "kev-4b"}), "kev-4b")
-
-
-def test_compare_rows_are_checked(body):
-    bad = respond({"is_urgent": {"type": "noul", "noul": 1.7}})
-    result = run(body, ["uniform-baseline", "liar"], Router(backends={"liar": Fixed(bad)}))
-    assert [r["ok"] for r in result["results"]] == [True, False]
-    assert result["results"][1]["error"]["code"] == "backend_failed"
 
 
 TEN = {"state": "s", "questions": {"q": {"type": "choice", "criteria": {f"o{i}": None for i in range(10)}}}}

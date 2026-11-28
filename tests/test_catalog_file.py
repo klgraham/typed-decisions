@@ -31,9 +31,6 @@ def test_secret_envs_come_from_json():
         "SHIM_TOKEN",
         "TYPED_DECISIONS_API_KEY",
         "OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "GEMINI_API_KEY",
-        "GOOGLE_API_KEY",
         "HF_TOKEN",
     )
     from typed_decisions._server import SERVE_KEY_ENV

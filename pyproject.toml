@@ -1,7 +1,7 @@
 [project]
 name = "typed-decisions"
 version = "0.2.0"
-description = "Serve decision models through a System One-compatible API and compare them with hosted Jev and LLMs."
+description = "Access decision models through typed clients and a System One-compatible API."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -19,13 +19,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# LLM comparison through TypeSafe's adapter. Pick the provider you will call.
-# Temporary freeze: "openai<3.25" keeps llm-openai on its tested 3.24.0; without it uv lock moves it to 3.31.0.
-# Lift once system-one-adapter[openai] is verified on openai>=3.25.
-llm-openai = ["system-one-adapter[openai]==0.2.1", "openai<3.25"]
-llm-anthropic = ["system-one-adapter[anthropic]==0.2.1"]
-llm-gemini = ["system-one-adapter[gemini]==0.2.1"]
-
 # OpenAI Decisions API through the official SDK (client.decisions.create first shipped in openai 3.26.0).
 # Declared conflicting below with the extras that pin an older openai.
 openai-decisions = ["openai>=3.26.0,<4"]
@@ -83,7 +76,6 @@ td = "typed_decisions.cli:main"
 dev = [
     "pytest>=8",
     "httpx>=0.28",
-    "system-one-adapter==0.2.1",
     "ruff>=0.16.10",
     "ty>=0.0.84",
 ]
@@ -100,10 +92,9 @@ conflicts = [
         { extra = "clef" },
         { extra = "cua" },
     ],
-    # openjev/openjev-mlx pin openai==3.16.2; llm-openai resolves 3.24.0 and stays there.
+    # openjev/openjev-mlx pin openai==3.16.2.
     [{ extra = "openai-decisions" }, { extra = "openjev" }],
     [{ extra = "openai-decisions" }, { extra = "openjev-mlx" }],
-    [{ extra = "openai-decisions" }, { extra = "llm-openai" }],
 ]
 
 [tool.pytest.ini_options]

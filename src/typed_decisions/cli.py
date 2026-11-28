@@ -1,4 +1,4 @@
-"""`td`: serve decision models over the System One API, and list, ask, compare, download.
+"""`td`: serve decision models over the System One API, and list, ask, and download.
 
 JSON on stdout; the exit code says what happened.
 
@@ -8,7 +8,6 @@ Exit codes:
   2  invalid input: bad arguments, unreadable or invalid JSON, unknown model, a port that cannot be listened on
   3  backend unavailable: missing extra, hardware, API key, or a stopped upstream
   4  backend failed: the model or upstream returned an error or an off-contract answer
-  5  compare: at least one target failed (each failure is in the JSON)
   129, 130, 143  stopped by SIGHUP, SIGINT, or SIGTERM (launched upstreams are stopped first)
 """
 
@@ -28,7 +27,6 @@ from typed_decisions import catalog
 from typed_decisions._router import Router, upstream_spec
 from typed_decisions.errors import InvalidRequest, ServeError, UnknownModel, scrub
 
-PARTIAL = 5
 BACKLOG = 2048  # uvicorn's default
 SHUTDOWN_GRACE = 5  # seconds a stopping `serve` waits for in-flight requests (a hung upstream holds them for 300 s)
 EXIT_GRACE = 2.0  # then seconds it waits for request threads still blocked on an upstream before exiting anyway
@@ -95,17 +93,6 @@ def _ask_url(body: dict[str, Any], url: str) -> int:
     request: Request = parse(body)
     emit(SystemOneHTTP(url, url, None, key_env=SERVE_KEY_ENV).evaluate(request))
     return 0
-
-
-def cmd_compare(args: argparse.Namespace) -> int:
-    from typed_decisions.compare import run
-
-    body = read_json(args.input)
-    if not isinstance(body, dict):
-        raise InvalidRequest("The request must be a JSON object.")
-    result = run(body, args.target, build_router(args.upstream))
-    emit(result)
-    return 0 if all(entry["ok"] for entry in result["results"]) else PARTIAL
 
 
 def _same_address(url: str, host: str, port: int) -> bool:
@@ -297,17 +284,6 @@ def parser() -> argparse.ArgumentParser:
     ask.add_argument("--model", help="Override the body's model.")
     ask.add_argument("--url", help="Send to a running server instead of routing in this process.")
     ask.set_defaults(run=cmd_ask)
-
-    compare = sub.add_parser("compare", parents=[upstream], help="Run one request through several targets.")
-    compare.add_argument("input", help="Request JSON file (model is ignored), or - for stdin.")
-    compare.add_argument(
-        "-t",
-        "--target",
-        action="append",
-        required=True,
-        help="Catalog id, llm:<provider>:<model>, or url:<base_url> (repeatable).",
-    )
-    compare.set_defaults(run=cmd_compare)
 
     download = sub.add_parser("download", help="Download a model's Hugging Face snapshot (no weights ship here).")
     download.add_argument("model")
